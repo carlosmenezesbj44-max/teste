@@ -534,11 +534,18 @@ function confirmarDadosOCR() {
   }
   
   if (dados.valor_total) {
-    document.querySelector('input[name="valor_total"]').value = dados.valor_total.toFixed(2);
+    const litros = dados.quantidade_litros || 0;
+    if (litros > 0) {
+      document.querySelector('input[name="valor_unitario"]').value = (dados.valor_total / litros).toFixed(2);
+    }
   }
   
   if (dados.data) {
     document.querySelector('input[name="data_abastecimento"]').value = dados.data;
+  }
+
+  if (typeof window.atualizarTotalCombustivel === 'function') {
+    window.atualizarTotalCombustivel();
   }
   
   // Fechar modal
@@ -614,8 +621,12 @@ function preencherDadosManual() {
   
   // Preencher formulário
   document.querySelector('input[name="quantidade_litros"]').value = litros.toFixed(2);
-  document.querySelector('input[name="valor_total"]').value = valor.toFixed(2);
+  document.querySelector('input[name="valor_unitario"]').value = (valor / litros).toFixed(2);
   document.querySelector('input[name="data_abastecimento"]').value = data;
+
+  if (typeof window.atualizarTotalCombustivel === 'function') {
+    window.atualizarTotalCombustivel();
+  }
   
   // Mostrar feedback
   const alert = document.createElement('div');

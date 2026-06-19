@@ -1403,6 +1403,7 @@
                   <div class="recent-meta">
                     <div class="recent-title">{{ comb.placa or '-' }}</div>
                     <div class="recent-desc">{{ comb.quantidade_litros or '-' }}L - R$ {{ "%.2f"|format(comb.valor_total or 0) }}</div>
+                    <div class="recent-desc small">{{ comb.condutor_nome or 'Condutor não informado' }}</div>
                     <div class="recent-desc small">{{ comb.data_abastecimento or '-' }}</div>
                   </div>
                   <a href="{{ url_for('editar_combustivel', combustivel_id=comb.id) }}" class="btn btn-sm btn-outline-warning">

@@ -47,6 +47,10 @@
             <strong>{{reg.quilometragem or '---'}} km</strong>
           </div>
           <div class="cupom-row">
+            <span>CONDUTOR:</span>
+            <strong>{{ reg.condutor_nome or '---' }}</strong>
+          </div>
+          <div class="cupom-row">
             <span>TIPO COMB:</span>
             <strong>{{reg.tipo_combustivel or '---'}}</strong>
           </div>
@@ -64,7 +68,7 @@
           </div>
           <div class="cupom-row cupom-item">
             <span>PREÇO UNITÁRIO:</span>
-            <strong>R$ {{((reg.valor_total|float(0)) / (reg.quantidade_litros|float(0.01)))|round(2)}}</strong>
+            <strong>R$ {{(reg.valor_unitario|float(0))|round(2)}}</strong>
           </div>
           <div class="cupom-row cupom-total">
             <span>TOTAL:</span>

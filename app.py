@@ -60,6 +60,7 @@ from services import (
     calcular_taxa_danificacao,
     obter_todos_indicadores,
     listar_condutores,
+    listar_condutores_ativos,
     obter_condutor,
     adicionar_infracao,
     atualizar_infracao,
@@ -476,8 +477,10 @@ def dashboard():
 
     cur.execute(
         """
-        SELECT c.id, c.placa, c.tipo_veiculo, c.quantidade_litros, c.valor_total, c.data_abastecimento
+        SELECT c.id, c.placa, c.tipo_veiculo, c.quantidade_litros, c.valor_total, c.data_abastecimento,
+               c2.nome_completo AS condutor_nome
         FROM combustivel c
+        LEFT JOIN condutores c2 ON c2.id = c.condutor_id
         JOIN veiculos v ON v.id = c.veiculo_id
         ORDER BY data_abastecimento DESC
         LIMIT 5
@@ -487,6 +490,11 @@ def dashboard():
     for comb in ultimos_combustiveis:
         comb["quantidade_litros"] = _to_float(comb.get("quantidade_litros"), 0.0)
         comb["valor_total"] = _to_float(comb.get("valor_total"), 0.0)
+        comb["valor_unitario"] = (
+            round(comb["valor_total"] / comb["quantidade_litros"], 6)
+            if comb["quantidade_litros"]
+            else 0.0
+        )
 
     cur.execute(
         """
@@ -2683,19 +2691,19 @@ def novo_combustivel():
             placa = request.form.get("placa", "").strip()
             data = request.form.get("data_abastecimento", "").strip()
             litros = request.form.get("quantidade_litros", "").strip()
-            valor = request.form.get("valor_total", "").strip()
+            valor_unitario = request.form.get("valor_unitario", "").strip()
             
-            if not all([placa, data, litros, valor]):
+            if not all([placa, data, litros, valor_unitario]):
                 flash("Todos os campos obrigatórios devem ser preenchidos", "error")
-                return render_template("combustivel/novo.html")
+                return render_template("combustivel/novo.html", condutores=listar_condutores_ativos())
             
             # Validar valores numéricos
             try:
                 float(litros)
-                float(valor)
+                float(valor_unitario)
             except ValueError:
-                flash("Litros e Valor devem ser números válidos", "error")
-                return render_template("combustivel/novo.html")
+                flash("Litros e Valor por litro devem ser números válidos", "error")
+                return render_template("combustivel/novo.html", condutores=listar_condutores_ativos())
             
             combustivel_id = salvar_combustivel(request.form, request.files)
             
@@ -2707,15 +2715,15 @@ def novo_combustivel():
                 return redirect(url_for("combustivel"))
             else:
                 flash("Erro ao salvar registro de combustível: Dados inválidos", "error")
-                return render_template("combustivel/novo.html")
+                return render_template("combustivel/novo.html", condutores=listar_condutores_ativos())
                 
         except Exception as e:
             import traceback
             print(f"Erro ao salvar combustível: {str(e)}")
             print(traceback.format_exc())
             flash(f"Erro ao salvar registro: {str(e)}", "error")
-            return render_template("combustivel/novo.html")
-    return render_template("combustivel/novo.html")
+            return render_template("combustivel/novo.html", condutores=listar_condutores_ativos())
+    return render_template("combustivel/novo.html", condutores=listar_condutores_ativos())
 
 
 @app.route("/combustivel/editar/<int:combustivel_id>", methods=["GET", "POST"])
@@ -2735,7 +2743,7 @@ def editar_combustivel(combustivel_id):
         except Exception as e:
             flash(f"Erro ao atualizar registro de combustível: {e}", "error")
 
-    return render_template("combustivel/editar.html", reg=reg)
+    return render_template("combustivel/editar.html", reg=reg, condutores=listar_condutores_ativos())
 
 
 @app.route("/combustivel/deletar/<int:combustivel_id>", methods=["POST"])
@@ -2786,6 +2794,11 @@ def relatorio_combustivel():
     for reg in resultados:
         reg["quantidade_litros"] = _to_float(reg.get("quantidade_litros"), 0.0)
         reg["valor_total"] = _to_float(reg.get("valor_total"), 0.0)
+        reg["valor_unitario"] = (
+            round(reg["valor_total"] / reg["quantidade_litros"], 6)
+            if reg["quantidade_litros"]
+            else 0.0
+        )
 
         quilometragem = reg.get("quilometragem")
         reg["quilometragem"] = (
@@ -3060,9 +3073,11 @@ def api_listar_combustivel():
                 "id": r.get("id"),
                 "placa": r.get("placa"),
                 "tipo_veiculo": r.get("tipo_veiculo"),
+                "condutor_nome": r.get("condutor_nome"),
                 "data_abastecimento": r.get("data_abastecimento"),
                 "quilometragem": r.get("quilometragem"),
                 "quantidade_litros": r.get("quantidade_litros"),
+                "valor_unitario": r.get("valor_unitario"),
                 "valor_total": r.get("valor_total"),
                 "observacoes": r.get("observacoes"),
                 "nota_fiscal_foto": r.get("nota_fiscal_foto")

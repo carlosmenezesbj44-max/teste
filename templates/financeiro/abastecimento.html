@@ -30,8 +30,10 @@
                             <thead class="table-dark">
                                 <tr>
                                     <th>Veículo</th>
+                                    <th>Condutor</th>
                                     <th>Data</th>
                                     <th>Litros</th>
+                                    <th>R$/L</th>
                                     <th>Valor</th>
                                     <th>KM</th>
                                     <th>Consumo</th>
@@ -57,7 +59,7 @@
         const veiculoId = document.getElementById('veiculo-select').value;
         const tbody = document.getElementById('tabela-corpo');
 
-        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">Carregando...</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted">Carregando...</td></tr>';
 
         let url = '/api/listar-combustivel';
         if (veiculoId) {
@@ -68,7 +70,7 @@
             .then(response => response.json())
             .then(data => {
                 if (data.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">Nenhum abastecimento encontrado.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="9" class="text-center text-muted">Nenhum abastecimento encontrado.</td></tr>';
                     return;
                 }
 
@@ -103,8 +105,10 @@
 
                     tr.innerHTML = `
                         <td>${abastecimento.placa} (${abastecimento.tipo_veiculo})</td>
+                        <td>${abastecimento.condutor_nome || '-'}</td>
                         <td>${abastecimento.data_abastecimento || '-'}</td>
                         <td>${abastecimento.quantidade_litros || '-'} L</td>
+                        <td>R$ ${parseFloat(abastecimento.valor_unitario || 0).toFixed(2)}</td>
                         <td>R$ ${parseFloat(abastecimento.valor_total || 0).toFixed(2)}</td>
                         <td>${abastecimento.quilometragem || '-'} km</td>
                         <td>${consumo}</td>
@@ -120,7 +124,7 @@
             })
             .catch(error => {
                 console.error('Erro ao carregar abastecimentos:', error);
-                tbody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">Erro ao carregar dados.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="9" class="text-center text-danger">Erro ao carregar dados.</td></tr>';
             });
     }
 

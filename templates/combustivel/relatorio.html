@@ -160,7 +160,9 @@
             <tr>
               <th><i class="bi bi-calendar-event"></i> Data</th>
               <th><i class="bi bi-speedometer2"></i> Km</th>
+              <th><i class="bi bi-person"></i> Condutor</th>
               <th><i class="bi bi-droplet"></i> Litros</th>
+              <th><i class="bi bi-currency-dollar"></i> R$/L</th>
               <th><i class="bi bi-coin"></i> Valor (R$)</th>
               <th><i class="bi bi-percent"></i> km/L</th>
               <th><i class="bi bi-file-earmark-text"></i> Nota Fiscal</th>
@@ -177,7 +179,13 @@
                 {{ reg.quilometragem or '-' }} km
               </td>
               <td>
+                {{ reg.condutor_nome or '-' }}
+              </td>
+              <td>
                 {{ "%.2f"|format(reg.quantidade_litros|float(0)) }} L
+              </td>
+              <td>
+                {{ "%.2f"|format(reg.valor_unitario|float(0)) }}
               </td>
               <td>
                 <strong class="text-primary">R$ {{ "%.2f"|format(reg.valor_total|float(0)) }}</strong>

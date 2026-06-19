@@ -65,9 +65,11 @@
             <th>ID</th>
             <th>Placa</th>
             <th>Tipo</th>
+            <th>Condutor</th>
             <th>Data Abastecimento</th>
             <th>Quilometragem</th>
             <th>Litros</th>
+            <th>R$/L</th>
             <th>Valor (R$)</th>
             <th>Nota Fiscal</th>
             <th>Observações</th>
@@ -80,9 +82,11 @@
             <td><small>{{ reg.id }}</small></td>
             <td><strong>{{ reg.placa or '-' }}</strong></td>
             <td><span class="badge bg-info">{{ reg.tipo_veiculo or '-' }}</span></td>
+            <td>{{ reg.condutor_nome or '-' }}</td>
             <td>{{ reg.data_abastecimento or '-' }}</td>
             <td>{{ reg.quilometragem or '-' }} km</td>
             <td>{{ reg.quantidade_litros or '-' }} L</td>
+            <td>{{ "%.2f"|format(reg.valor_unitario or 0) }}</td>
             <td>{{ "%.2f"|format(reg.valor_total or 0) }}</td>
             <td>
               {% if reg.nota_fiscal_foto %}

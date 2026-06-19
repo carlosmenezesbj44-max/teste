@@ -40,6 +40,7 @@ def init_db():
     CREATE TABLE IF NOT EXISTS combustivel (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         veiculo_id INTEGER,
+        condutor_id INTEGER,
         placa TEXT,
         tipo_veiculo TEXT,
         data_abastecimento TEXT,
@@ -48,7 +49,8 @@ def init_db():
         valor_total REAL,
         observacoes TEXT,
         created_at TEXT,
-        FOREIGN KEY (veiculo_id) REFERENCES veiculos(id)
+        FOREIGN KEY (veiculo_id) REFERENCES veiculos(id),
+        FOREIGN KEY (condutor_id) REFERENCES condutores(id)
     )
     """)
     cur.execute("""
@@ -292,11 +294,20 @@ def init_db():
 
     cur.execute("PRAGMA table_info(combustivel)")
     cols = [row[1] for row in cur.fetchall()]
+    if 'condutor_id' not in cols:
+        try:
+            cur.execute("ALTER TABLE combustivel ADD COLUMN condutor_id INTEGER")
+        except Exception:
+            pass
     if 'nota_fiscal_foto' not in cols:
         try:
             cur.execute("ALTER TABLE combustivel ADD COLUMN nota_fiscal_foto TEXT")
         except Exception:
             pass
+    try:
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_combustivel_condutor ON combustivel(condutor_id)")
+    except Exception:
+        pass
     conn.commit()
     
     cur.execute("PRAGMA table_info(users)")

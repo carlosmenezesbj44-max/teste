@@ -618,9 +618,11 @@ def salvar_combustivel(form, files):
         
         placa = form.get("placa", "").strip()
         tipo_veiculo = form.get("tipo_veiculo", "").strip()
+        condutor_id = form.get("condutor_id", "").strip()
         data_abastecimento = form.get("data_abastecimento", "").strip()
         quilometragem = form.get("quilometragem", "").strip()
         quantidade_litros = form.get("quantidade_litros", "").strip()
+        valor_unitario = form.get("valor_unitario", "").strip()
         valor_total = form.get("valor_total", "").strip()
         observacoes = form.get("observacoes", "").strip()
         
@@ -631,8 +633,15 @@ def salvar_combustivel(form, files):
             raise ValueError("Data de abastecimento é obrigatória")
         if not quantidade_litros:
             raise ValueError("Quantidade de litros é obrigatória")
-        if not valor_total:
-            raise ValueError("Valor total é obrigatório")
+        litros_float = float(str(quantidade_litros).replace(",", "."))
+        if valor_unitario:
+            valor_total = round(litros_float * float(str(valor_unitario).replace(",", ".")), 2)
+        elif valor_total:
+            valor_total = float(str(valor_total).replace(",", "."))
+        else:
+            raise ValueError("Informe o valor por litro ou o valor total")
+
+        condutor_id = int(condutor_id) if condutor_id else None
         
         # Buscar veiculo_id baseado na placa
         cur.execute("SELECT id FROM veiculos WHERE placa = ?", (placa,))
@@ -646,13 +655,13 @@ def salvar_combustivel(form, files):
         
         cur.execute("""
             INSERT INTO combustivel (
-                veiculo_id, placa, tipo_veiculo, data_abastecimento, 
+                veiculo_id, condutor_id, placa, tipo_veiculo, data_abastecimento, 
                 quilometragem, quantidade_litros, valor_total, observacoes, 
                 nota_fiscal_foto, created_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
-            veiculo_id, placa, tipo_veiculo, data_abastecimento, 
+            veiculo_id, condutor_id, placa, tipo_veiculo, data_abastecimento, 
             quilometragem, quantidade_litros, valor_total, observacoes, 
             foto_nome, datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         ))
@@ -677,7 +686,12 @@ def listar_combustivel(placa=None, data_ini=None, data_fim=None, veiculo_id=None
     conn = get_conn()
     cur = conn.cursor()
     
-    query = "SELECT * FROM combustivel WHERE 1=1"
+    query = """
+        SELECT combustivel.*, c.nome_completo AS condutor_nome
+        FROM combustivel
+        LEFT JOIN condutores c ON c.id = combustivel.condutor_id
+        WHERE 1=1
+    """
     params = []
     
     if placa:
@@ -733,6 +747,13 @@ def listar_combustivel(placa=None, data_ini=None, data_fim=None, veiculo_id=None
                     reg["valor_total"] = 0.0
             except (ValueError, TypeError):
                 reg["valor_total"] = 0.0
+
+        try:
+            litros = float(reg.get("quantidade_litros") or 0)
+            total = float(reg.get("valor_total") or 0)
+            reg["valor_unitario"] = round(total / litros, 6) if litros > 0 else 0.0
+        except (ValueError, TypeError, ZeroDivisionError):
+            reg["valor_unitario"] = 0.0
         
         resultados.append(reg)
     
@@ -743,10 +764,25 @@ def obter_combustivel(combustivel_id):
     """Obtém um registro específico de combustível"""
     conn = get_conn()
     cur = conn.cursor()
-    cur.execute("SELECT * FROM combustivel WHERE id = ?", (combustivel_id,))
+    cur.execute("""
+        SELECT combustivel.*, c.nome_completo AS condutor_nome
+        FROM combustivel
+        LEFT JOIN condutores c ON c.id = combustivel.condutor_id
+        WHERE combustivel.id = ?
+    """, (combustivel_id,))
     row = cur.fetchone()
     conn.close()
-    return dict(row) if row else None
+    if not row:
+        return None
+
+    reg = dict(row)
+    try:
+        litros = float(reg.get("quantidade_litros") or 0)
+        total = float(reg.get("valor_total") or 0)
+        reg["valor_unitario"] = round(total / litros, 6) if litros > 0 else 0.0
+    except (ValueError, TypeError, ZeroDivisionError):
+        reg["valor_unitario"] = 0.0
+    return reg
 
 
 def deletar_combustivel(combustivel_id):
@@ -765,19 +801,31 @@ def atualizar_combustivel(combustivel_id, form, files=None):
     
     placa = form.get("placa")
     tipo_veiculo = form.get("tipo_veiculo")
+    condutor_id = form.get("condutor_id")
     data_abastecimento = form.get("data_abastecimento")
     quilometragem = form.get("quilometragem")
     quantidade_litros = form.get("quantidade_litros")
+    valor_unitario = form.get("valor_unitario")
     valor_total = form.get("valor_total")
     observacoes = form.get("observacoes")
+
+    litros_float = float(str(quantidade_litros).replace(",", ".")) if quantidade_litros not in (None, "") else 0.0
+    if valor_unitario not in (None, ""):
+        valor_total = round(litros_float * float(str(valor_unitario).replace(",", ".")), 2)
+    elif valor_total not in (None, ""):
+        valor_total = float(str(valor_total).replace(",", "."))
+    else:
+        valor_total = 0.0
+
+    condutor_id = int(condutor_id) if condutor_id not in (None, "") else None
     
     query = """
         UPDATE combustivel 
-        SET placa = ?, tipo_veiculo = ?, data_abastecimento = ?, 
+        SET placa = ?, tipo_veiculo = ?, condutor_id = ?, data_abastecimento = ?, 
             quilometragem = ?, quantidade_litros = ?, valor_total = ?, 
             observacoes = ?
     """
-    params = [placa, tipo_veiculo, data_abastecimento, quilometragem, quantidade_litros, valor_total, observacoes]
+    params = [placa, tipo_veiculo, condutor_id, data_abastecimento, quilometragem, quantidade_litros, valor_total, observacoes]
     
     # Salvar nova foto se houver
     if files and files.get("nota_fiscal_foto"):
@@ -902,6 +950,18 @@ def listar_condutores(empresa_id=None, page=1, per_page=25):
         'per_page': per_page,
         'total_pages': total_pages
     }
+
+
+def listar_condutores_ativos():
+    """Lista condutores ativos para seleções simples."""
+    conn = get_conn()
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT id, nome_completo FROM condutores WHERE COALESCE(ativo, 1) = 1 ORDER BY nome_completo ASC"
+    )
+    rows = cur.fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
 
 
 def obter_condutor(condutor_id):
