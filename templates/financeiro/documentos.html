@@ -32,10 +32,32 @@
         <div class="col-md-6">
             <h1>📄 Documentos Financeiros</h1>
         </div>
-        <div class="col-md-6 text-right">
+        <div class="col-md-6 text-right d-flex gap-2 justify-content-md-end flex-wrap">
+            <a href="{{ url_for('buscar_documentos') }}" class="btn btn-outline-info">
+                <i class="bi bi-folder2-open"></i> Documentos do Veículo
+            </a>
             <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalNovoDoc">
                 ➕ Registrar Documento
             </button>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body d-flex align-items-center justify-content-between flex-wrap gap-3">
+            <div>
+                <h5 class="mb-1">Documentos anexados ao veículo</h5>
+                <p class="mb-0 text-muted">
+                    Envie o arquivo no cadastro abaixo. Ele ficará ligado ao veículo e será incluído no relatório completo.
+                </p>
+            </div>
+            <div class="d-flex gap-2 flex-wrap">
+                <a href="{{ url_for('buscar_documentos') }}" class="btn btn-info">
+                    <i class="bi bi-search"></i> Consultar documentos
+                </a>
+                <a href="{{ url_for('veiculos_cadastrados') }}" class="btn btn-outline-secondary">
+                    <i class="bi bi-car-front"></i> Ir para veículos
+                </a>
+            </div>
         </div>
     </div>
 
@@ -130,6 +152,15 @@
                             <label for="valorDoc">Valor (R$) *</label>
                             <input type="number" id="valorDoc" class="form-control" step="0.01" required>
                         </div>
+                    </div>
+
+                    <div class="form-group mt-3">
+                        <label for="arquivoDoc">Arquivo do Documento</label>
+                        <input type="file" id="arquivoDoc" class="form-control"
+                               accept="image/jpeg,image/png,image/webp,image/gif">
+                        <small class="form-text text-muted">
+                            Opcional. Envie uma imagem de até 5 MB para ela aparecer no relatório completo do veículo.
+                        </small>
                     </div>
                 </form>
             </div>
@@ -241,6 +272,7 @@
         const tipo = document.getElementById('tipoDoc').value;
         const data_vencimento = document.getElementById('dataVencDoc').value;
         const valor = document.getElementById('valorDoc').value;
+        const arquivo = document.getElementById('arquivoDoc').files[0];
 
         // Validação
         if (!veiculo_id || !tipo || !data_vencimento || !valor) {
@@ -248,22 +280,26 @@
             return;
         }
 
+        const formData = new FormData();
+        formData.append('veiculo_id', veiculo_id);
+        formData.append('tipo', tipo);
+        formData.append('data_vencimento', data_vencimento);
+        formData.append('valor', valor);
+        if (arquivo) {
+            formData.append('arquivo_documento', arquivo);
+        }
+
         fetch('/api/financeiro/documento', {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
-            body: JSON.stringify({
-                veiculo_id: parseInt(veiculo_id),
-                tipo: tipo,
-                data_vencimento: data_vencimento,
-                valor: parseFloat(valor)
-            })
+            body: formData
         })
         .then(r => r.json())
         .then(data => {
             if (data.success) {
-                alert('Documento registrado com sucesso!');
+                const mensagem = data.arquivo_anexado
+                    ? 'Documento e arquivo registrados com sucesso!'
+                    : 'Documento registrado com sucesso!';
+                alert(mensagem);
                 location.reload();
             } else {
                 alert('Erro: ' + (data.erro || data.error || 'Erro desconhecido'));

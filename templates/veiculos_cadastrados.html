@@ -57,7 +57,7 @@
                 <th><i class="bi bi-person"></i> Condutor</th>
                 <th><i class="bi bi-speedometer"></i> KM</th>
                 <th><i class="bi bi-calendar-event"></i> Data</th>
-                <th style="width: 150px;"><i class="bi bi-gear"></i> Ações</th>
+                <th style="min-width: 250px;"><i class="bi bi-gear"></i> Ações</th>
               </tr>
             </thead>
             <tbody>
@@ -89,12 +89,18 @@
                     <a href="{{ url_for('detalhes', veiculo_id=veiculo.id) }}" class="btn btn-outline-primary" title="Ver detalhes">
                       <i class="bi bi-eye"></i>
                     </a>
+                    <a href="{{ url_for('listar_documentos', veiculo_id=veiculo.id) }}" class="btn btn-outline-info" title="Documentos do veículo">
+                      <i class="bi bi-file-earmark-text"></i>
+                    </a>
+                    <a href="{{ url_for('novo_documento', veiculo_id=veiculo.id) }}" class="btn btn-outline-success" title="Enviar documento">
+                      <i class="bi bi-upload"></i>
+                    </a>
                     {% if current_user.is_admin or current_user.role == 'admin' %}
                     <a href="{{ url_for('editar_checklist', veiculo_id=veiculo.id) }}" class="btn btn-outline-secondary" title="Editar">
                       <i class="bi bi-pencil"></i>
                     </a>
                     {% endif %}
-                    <a href="{{ url_for('pdf', veiculo_id=veiculo.id) }}" class="btn btn-outline-success" title="Download PDF">
+                    <a href="{{ url_for('relatorio_completo_veiculo', veiculo_id=veiculo.id) }}" class="btn btn-outline-secondary" title="Relatório completo com documentos">
                       <i class="bi bi-file-pdf"></i>
                     </a>
                     {% if current_user.is_admin or current_user.role == 'admin' %}

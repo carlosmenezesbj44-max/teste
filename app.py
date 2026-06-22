@@ -841,12 +841,14 @@ def detalhes(veiculo_id):
 
     indicadores = obter_todos_indicadores(veiculo_id)
     checklist_score = avaliar_itens_checklist(reg.get("itens"))
+    documentos = Documento.obter_por_veiculo(veiculo_id)
 
     return render_template(
         "detalhes.html",
         reg=reg,
         indicadores=indicadores,
         checklist_score=checklist_score,
+        documentos=documentos,
     )
 
 
@@ -2643,6 +2645,107 @@ def relatorio_completo_veiculo(veiculo_id):
         )
         elements.append(fin_table)
         elements.append(Spacer(1, 0.2 * inch))
+
+        elements.append(PageBreak())
+        elements.append(Paragraph("6. DOCUMENTOS DO VEÍCULO", heading_style))
+        documentos_veiculo = Documento.obter_por_veiculo(veiculo_id)
+
+        if documentos_veiculo:
+            doc_data = [["Tipo", "Emissão", "Vencimento", "Número"]]
+            for documento in documentos_veiculo:
+                doc_data.append(
+                    [
+                        documento.tipo_documento or "-",
+                        documento.data_emissao or "-",
+                        documento.data_vencimento or "-",
+                        documento.numero_documento or "-",
+                    ]
+                )
+
+            doc_table = Table(
+                doc_data,
+                colWidths=[1.7 * inch, 1.3 * inch, 1.3 * inch, 2.2 * inch],
+            )
+            doc_table.setStyle(
+                TableStyle(
+                    [
+                        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0ea5e9")),
+                        ("TEXTCOLOR", (0, 0), (-1, 0), colors.whitesmoke),
+                        ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                        ("GRID", (0, 0), (-1, -1), 1, colors.grey),
+                        (
+                            "ROWBACKGROUNDS",
+                            (0, 1),
+                            (-1, -1),
+                            [colors.white, colors.HexColor("#f0f9ff")],
+                        ),
+                    ]
+                )
+            )
+            elements.append(doc_table)
+            elements.append(Spacer(1, 0.25 * inch))
+
+            from xml.sax.saxutils import escape as xml_escape
+
+            for documento in documentos_veiculo:
+                if not documento.foto_documento:
+                    continue
+
+                arquivo_path = os.path.join(ANEXOS_DIR, documento.foto_documento)
+                if not os.path.isfile(arquivo_path):
+                    continue
+
+                elements.append(
+                    Paragraph(
+                        xml_escape(documento.tipo_documento or "Documento"),
+                        styles["Heading3"],
+                    )
+                )
+                elements.append(
+                    Paragraph(
+                        xml_escape(
+                            f"Emissão: {documento.data_emissao or '-'} | "
+                            f"Vencimento: {documento.data_vencimento or '-'} | "
+                            f"Número: {documento.numero_documento or '-'}"
+                        ),
+                        styles["Normal"],
+                    )
+                )
+
+                try:
+                    imagem = RLImage(arquivo_path)
+                    max_width = 6.5 * inch
+                    max_height = 4.5 * inch
+                    escala = min(
+                        max_width / imagem.imageWidth,
+                        max_height / imagem.imageHeight,
+                        1,
+                    )
+                    imagem.drawWidth = imagem.imageWidth * escala
+                    imagem.drawHeight = imagem.imageHeight * escala
+                    elements.append(Spacer(1, 0.1 * inch))
+                    elements.append(imagem)
+                except Exception:
+                    elements.append(
+                        Paragraph(
+                            "O anexo está cadastrado, mas não pôde ser exibido como imagem.",
+                            styles["Italic"],
+                        )
+                    )
+
+                if documento.observacoes:
+                    elements.append(
+                        Paragraph(
+                            xml_escape(f"Observações: {documento.observacoes}"),
+                            styles["Normal"],
+                        )
+                    )
+                elements.append(Spacer(1, 0.25 * inch))
+        else:
+            elements.append(
+                Paragraph("Nenhum documento do veículo encontrado.", styles["Normal"])
+            )
 
         footer_text = f"<i>Relatório gerado em {datetime.now().strftime('%d/%m/%Y às %H:%M:%S')}</i>"
         elements.append(Paragraph(footer_text, styles["Normal"]))
@@ -5256,6 +5359,43 @@ def atualizar_permissao():
 
 # ===================== ROTAS PARA DOCUMENTOS E ALARMES =====================
 
+EXTENSOES_IMAGEM_DOCUMENTO = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+TAMANHO_MAXIMO_DOCUMENTO = 5 * 1024 * 1024
+
+
+def _normalizar_data_documento(data):
+    """Converte a data do input HTML para o formato usado pelos documentos."""
+    if not data:
+        return data
+    try:
+        return datetime.strptime(data, "%Y-%m-%d").strftime("%d/%m/%Y")
+    except ValueError:
+        return data
+
+
+def _salvar_imagem_documento(file, veiculo_id, tipo_documento):
+    if not file or not file.filename:
+        return None
+
+    nome_original = secure_filename(file.filename)
+    extensao = os.path.splitext(nome_original)[1].lower()
+    if extensao not in EXTENSOES_IMAGEM_DOCUMENTO:
+        raise ValueError("Envie uma imagem JPG, PNG, GIF ou WEBP.")
+
+    file.stream.seek(0, os.SEEK_END)
+    tamanho = file.stream.tell()
+    file.stream.seek(0)
+    if tamanho > TAMANHO_MAXIMO_DOCUMENTO:
+        raise ValueError("O arquivo do documento deve ter no máximo 5 MB.")
+
+    timestamp = int(datetime.now().timestamp() * 1000)
+    filename = secure_filename(
+        f"{veiculo_id}_{tipo_documento}_{timestamp}{extensao}"
+    )
+    os.makedirs(ANEXOS_DIR, exist_ok=True)
+    file.save(os.path.join(ANEXOS_DIR, filename))
+    return filename
+
 @app.route("/documentos")
 @login_required
 def buscar_documentos():
@@ -5369,20 +5509,22 @@ def novo_documento(veiculo_id):
     if request.method == "POST":
         try:
             tipo_documento = request.form.get("tipo_documento")
-            data_vencimento = request.form.get("data_vencimento")
-            data_emissao = request.form.get("data_emissao")
+            data_vencimento = _normalizar_data_documento(
+                request.form.get("data_vencimento")
+            )
+            data_emissao = _normalizar_data_documento(
+                request.form.get("data_emissao")
+            )
             numero_documento = request.form.get("numero_documento")
             observacoes = request.form.get("observacoes")
             dias_antecedencia = int(request.form.get("dias_antecedencia", 15))
             estado_uf = request.form.get("estado_uf")
             
-            foto_documento = None
-            if "foto_documento" in request.files:
-                file = request.files["foto_documento"]
-                if file and file.filename:
-                    filename = secure_filename(f"{veiculo_id}_{tipo_documento}_{datetime.now().timestamp()}.jpg")
-                    file.save(os.path.join(ANEXOS_DIR, filename))
-                    foto_documento = filename
+            foto_documento = _salvar_imagem_documento(
+                request.files.get("foto_documento"),
+                veiculo_id,
+                tipo_documento,
+            )
             
             Documento.criar(
                 veiculo_id=veiculo_id,
@@ -5430,7 +5572,8 @@ def novo_documento(veiculo_id):
         veiculo=veiculo,
         tipos_documentos=tipos_documentos,
         estados=estados,
-        estado_padrao=veiculo.get("estado_uf", "")
+        estado_padrao=veiculo.get("estado_uf", ""),
+        vencimentos_json=VENCIMENTOS_POR_ESTADO,
     )
 
 
@@ -5447,26 +5590,29 @@ def editar_documento(doc_id):
     if request.method == "POST":
         try:
             tipo_documento = request.form.get("tipo_documento")
-            data_vencimento = request.form.get("data_vencimento")
-            data_emissao = request.form.get("data_emissao")
+            data_vencimento = _normalizar_data_documento(
+                request.form.get("data_vencimento")
+            )
+            data_emissao = _normalizar_data_documento(
+                request.form.get("data_emissao")
+            )
             numero_documento = request.form.get("numero_documento")
             observacoes = request.form.get("observacoes")
             dias_antecedencia = int(request.form.get("dias_antecedencia", 15))
             
             foto_documento = documento.foto_documento
-            if "foto_documento" in request.files:
-                file = request.files["foto_documento"]
-                if file and file.filename:
-                    # Deletar foto anterior
-                    if documento.foto_documento:
-                        try:
-                            os.remove(os.path.join(ANEXOS_DIR, documento.foto_documento))
-                        except:
-                            pass
-                    
-                    filename = secure_filename(f"{documento.veiculo_id}_{tipo_documento}_{datetime.now().timestamp()}.jpg")
-                    file.save(os.path.join(ANEXOS_DIR, filename))
-                    foto_documento = filename
+            novo_arquivo = request.files.get("foto_documento")
+            if novo_arquivo and novo_arquivo.filename:
+                foto_documento = _salvar_imagem_documento(
+                    novo_arquivo,
+                    documento.veiculo_id,
+                    tipo_documento,
+                )
+                if documento.foto_documento:
+                    try:
+                        os.remove(os.path.join(ANEXOS_DIR, documento.foto_documento))
+                    except OSError:
+                        pass
             
             Documento.atualizar(
                 doc_id,
@@ -5751,19 +5897,51 @@ def financeiro_documentos():
 @login_required
 def api_criar_documento():
     """Cria novo documento financeiro"""
+    foto_documento = None
     try:
-        data = request.get_json()
-        
-        doc_id = DocumentoFinanceiro.criar(
-            veiculo_id=data['veiculo_id'],
-            tipo=data['tipo'],
-            data_vencimento=data['data_vencimento'],
-            valor=float(data['valor'])
+        data = request.get_json(silent=True) if request.is_json else request.form
+        data = data or {}
+
+        veiculo_id = int(data.get('veiculo_id'))
+        tipo = (data.get('tipo') or '').strip()
+        data_vencimento = (data.get('data_vencimento') or '').strip()
+        valor = float(data.get('valor'))
+        if not tipo or not data_vencimento:
+            raise ValueError('Preencha o tipo e a data de vencimento.')
+
+        foto_documento = _salvar_imagem_documento(
+            request.files.get('arquivo_documento'),
+            veiculo_id,
+            tipo,
         )
-        
-        return jsonify({'success': True, 'documento_id': doc_id})
+
+        doc_id = DocumentoFinanceiro.criar(
+            veiculo_id=veiculo_id,
+            tipo=tipo,
+            data_vencimento=data_vencimento,
+            valor=valor
+        )
+
+        Documento.criar(
+            veiculo_id=veiculo_id,
+            tipo_documento=tipo,
+            data_vencimento=_normalizar_data_documento(data_vencimento),
+            foto_documento=foto_documento,
+            observacoes=f'Documento financeiro - valor R$ {valor:.2f}',
+        )
+
+        return jsonify({
+            'success': True,
+            'documento_id': doc_id,
+            'arquivo_anexado': bool(foto_documento),
+        })
     except Exception as e:
-        return jsonify({'erro': str(e)}), 500
+        if foto_documento:
+            try:
+                os.remove(os.path.join(ANEXOS_DIR, foto_documento))
+            except OSError:
+                pass
+        return jsonify({'erro': str(e)}), 400
 
 
 @app.route('/financeiro/abastecimento')

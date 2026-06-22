@@ -22,6 +22,19 @@ class Documento:
         self.estado_uf = estado_uf
         self.criado_em = criado_em
 
+    @property
+    def dias_para_vencer(self):
+        if not self.data_vencimento:
+            return None
+
+        for formato in ("%d/%m/%Y", "%Y-%m-%d"):
+            try:
+                vencimento = datetime.strptime(self.data_vencimento, formato).date()
+                return (vencimento - datetime.now().date()).days
+            except ValueError:
+                continue
+        return None
+
     @staticmethod
     def criar(veiculo_id, tipo_documento, data_vencimento, data_emissao=None, 
               numero_documento=None, foto_documento=None, observacoes=None, dias_antecedencia=15, estado_uf=None):

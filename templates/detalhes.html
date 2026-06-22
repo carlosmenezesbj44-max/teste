@@ -13,8 +13,14 @@
         <a href="{{ url_for('historico') }}" class="btn btn-outline-secondary">
           <i class="bi bi-arrow-left"></i> Voltar
         </a>
-        <a href="{{ url_for('pdf', veiculo_id=reg.id) }}" class="btn btn-outline-secondary">
-          <i class="bi bi-file-earmark-pdf"></i> PDF
+        <a href="{{ url_for('listar_documentos', veiculo_id=reg.id) }}" class="btn btn-outline-primary">
+          <i class="bi bi-file-earmark-text"></i> Documentos
+        </a>
+        <a href="{{ url_for('novo_documento', veiculo_id=reg.id) }}" class="btn btn-primary">
+          <i class="bi bi-upload"></i> Enviar Documento
+        </a>
+        <a href="{{ url_for('relatorio_completo_veiculo', veiculo_id=reg.id) }}" class="btn btn-outline-secondary">
+          <i class="bi bi-file-earmark-pdf"></i> Relatório Completo
         </a>
         <a href="{{ url_for('manutencoes_veiculo', veiculo_id=reg.id) }}" class="btn btn-gradient">
           <i class="bi bi-tools"></i> Manutenções
@@ -223,6 +229,56 @@
             </div>
           {% endif %}
         </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card mb-5 shadow-sm">
+    <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+      <h5 class="mb-0"><i class="bi bi-folder2-open me-2"></i>Documentos do Veículo</h5>
+      <div class="d-flex gap-2 flex-wrap">
+        <a href="{{ url_for('listar_documentos', veiculo_id=reg.id) }}" class="btn btn-outline-primary btn-sm">
+          <i class="bi bi-eye"></i> Ver documentos
+        </a>
+        <a href="{{ url_for('novo_documento', veiculo_id=reg.id) }}" class="btn btn-primary btn-sm">
+          <i class="bi bi-upload"></i> Adicionar documento
+        </a>
+      </div>
+    </div>
+    <div class="card-body">
+      <p class="text-muted mb-4">
+        Os documentos cadastrados e suas imagens são incluídos no relatório completo deste veículo.
+      </p>
+
+      {% if documentos %}
+      <div class="row g-3">
+        {% for doc in documentos[:4] %}
+        <div class="col-md-6 col-xl-3">
+          <div class="card h-100 border-secondary">
+            <div class="card-header">
+              <strong>{{ doc.tipo_documento }}</strong>
+            </div>
+            <div class="card-body">
+              <div class="small text-muted mb-2">Vencimento: {{ doc.data_vencimento or '-' }}</div>
+              <div class="small text-muted mb-3">Número: {{ doc.numero_documento or '-' }}</div>
+              {% if doc.foto_documento %}
+              <a href="{{ url_for('uploads', filename=doc.foto_documento) }}" target="_blank">
+                <img src="{{ url_for('uploads', filename=doc.foto_documento) }}"
+                     alt="{{ doc.tipo_documento }}" class="img-fluid rounded border"
+                     style="width: 100%; max-height: 180px; object-fit: cover;">
+              </a>
+              {% else %}
+              <div class="alert alert-secondary mb-0 py-2 text-center small">Sem imagem anexada</div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="alert alert-info mb-0">
+        Nenhum documento cadastrado. Clique em <strong>Adicionar documento</strong> para enviar o primeiro arquivo.
+      </div>
       {% endif %}
     </div>
   </div>

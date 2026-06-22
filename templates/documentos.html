@@ -20,7 +20,10 @@
             </h1>
             <p class="text-muted">{{ veiculo.modelo }} - {{ veiculo.placa }}</p>
         </div>
-        <div class="col-md-4 text-end">
+        <div class="col-md-4 text-end d-flex gap-2 justify-content-md-end flex-wrap">
+            <a href="{{ url_for('relatorio_completo_veiculo', veiculo_id=veiculo.id) }}" class="btn btn-outline-danger">
+                <i class="bi bi-file-earmark-pdf"></i> Relatório Completo
+            </a>
             <a href="{{ url_for('novo_documento', veiculo_id=veiculo.id) }}" class="btn btn-primary">
                 <i class="bi bi-plus-circle"></i> Adicionar Documento
             </a>
@@ -61,14 +64,12 @@
             </thead>
             <tbody>
                 {% for doc in documentos %}
-                {% set data_venc = doc.data_vencimento.split('/') %}
-                {% set dias_diff = (data_venc[2] ~ '-' ~ data_venc[1] ~ '-' ~ data_venc[0])|as_datetime - now|as_datetime %}
                 <tr>
                     <td>
                         <strong>{{ doc.tipo_documento }}</strong>
                         {% if doc.foto_documento %}
-                        <br><small><a href="{{ url_for('static', filename='uploads/' ~ doc.foto_documento) }}" target="_blank" class="text-muted">
-                            <i class="bi bi-image"></i> Ver foto
+                        <br><small><a href="{{ url_for('uploads', filename=doc.foto_documento) }}" target="_blank" class="text-muted">
+                            <i class="bi bi-image"></i> Ver arquivo
                         </a></small>
                         {% endif %}
                     </td>
@@ -78,8 +79,10 @@
                         <strong>{{ doc.data_vencimento }}</strong>
                     </td>
                     <td>
-                        {% set dias = dias_diff.days %}
-                        {% if dias < 0 %}
+                        {% set dias = doc.dias_para_vencer %}
+                        {% if dias is none %}
+                            <span class="badge bg-secondary">SEM DATA VÁLIDA</span>
+                        {% elif dias < 0 %}
                             <span class="badge bg-danger">🔴 VENCIDO</span>
                         {% elif dias == 0 %}
                             <span class="badge bg-danger">🔴 VENCE HOJE</span>
