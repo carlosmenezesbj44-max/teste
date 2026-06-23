@@ -2788,25 +2788,58 @@ def combustivel():
 @admin_required
 def novo_combustivel():
     """Formulário para novo registro de combustível"""
+    def renderizar_formulario(erros=None):
+        return render_template(
+            "combustivel/novo.html",
+            condutores=listar_condutores_ativos(),
+            erros_formulario=erros or [],
+            form_data=request.form if request.method == "POST" else {},
+        )
+
     if request.method == "POST":
         try:
-            # Validar campos obrigatórios
-            placa = request.form.get("placa", "").strip()
-            data = request.form.get("data_abastecimento", "").strip()
+            campos_obrigatorios = {
+                "placa": "Placa do veículo",
+                "tipo_veiculo": "Tipo de veículo",
+                "data_abastecimento": "Data do abastecimento",
+                "quilometragem": "Quilometragem",
+                "valor_unitario": "Valor por litro",
+                "quantidade_litros": "Quantidade de litros",
+            }
+            erros = [
+                f"Preencha o campo: {rotulo}."
+                for campo, rotulo in campos_obrigatorios.items()
+                if not request.form.get(campo, "").strip()
+            ]
+
+            if erros:
+                return renderizar_formulario(erros)
+
             litros = request.form.get("quantidade_litros", "").strip()
             valor_unitario = request.form.get("valor_unitario", "").strip()
-            
-            if not all([placa, data, litros, valor_unitario]):
-                flash("Todos os campos obrigatórios devem ser preenchidos", "error")
-                return render_template("combustivel/novo.html", condutores=listar_condutores_ativos())
-            
-            # Validar valores numéricos
-            try:
-                float(litros)
-                float(valor_unitario)
-            except ValueError:
-                flash("Litros e Valor por litro devem ser números válidos", "error")
-                return render_template("combustivel/novo.html", condutores=listar_condutores_ativos())
+            quilometragem = request.form.get("quilometragem", "").strip()
+
+            litros_num = _to_float(litros, None)
+            valor_unitario_num = _to_float(valor_unitario, None)
+            quilometragem_num = _to_float(quilometragem, None)
+
+            if litros_num is None:
+                erros.append("Quantidade de litros deve ser um número válido, por exemplo 33,456.")
+            elif litros_num <= 0:
+                erros.append("Quantidade de litros deve ser maior que zero.")
+
+            if valor_unitario_num is None:
+                erros.append("Valor por litro deve ser um número válido, por exemplo 6,73.")
+            elif valor_unitario_num <= 0:
+                erros.append("Valor por litro deve ser maior que zero.")
+
+            if quilometragem_num is None:
+                erros.append("Quilometragem deve ser um número válido.")
+            elif quilometragem_num < 0:
+                erros.append("Quilometragem não pode ser negativa.")
+
+            if erros:
+                return renderizar_formulario(erros)
             
             combustivel_id = salvar_combustivel(request.form, request.files)
             
@@ -2817,16 +2850,16 @@ def novo_combustivel():
                 )
                 return redirect(url_for("combustivel"))
             else:
-                flash("Erro ao salvar registro de combustível: Dados inválidos", "error")
-                return render_template("combustivel/novo.html", condutores=listar_condutores_ativos())
+                return renderizar_formulario([
+                    "O registro não foi gravado. O servidor não informou um motivo específico."
+                ])
                 
         except Exception as e:
             import traceback
             print(f"Erro ao salvar combustível: {str(e)}")
             print(traceback.format_exc())
-            flash(f"Erro ao salvar registro: {str(e)}", "error")
-            return render_template("combustivel/novo.html", condutores=listar_condutores_ativos())
-    return render_template("combustivel/novo.html", condutores=listar_condutores_ativos())
+            return renderizar_formulario([f"Erro ao salvar registro: {str(e)}"])
+    return renderizar_formulario()
 
 
 @app.route("/combustivel/editar/<int:combustivel_id>", methods=["GET", "POST"])

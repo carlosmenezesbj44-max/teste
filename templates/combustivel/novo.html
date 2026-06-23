@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block content %}
+{% set dados = form_data or {} %}
 <!-- Tesseract.js para OCR -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/4.1.1/tesseract.min.js"></script>
 <!-- jsQR para leitura de QR Code -->
@@ -18,19 +19,35 @@
 
   <div class="card shadow-sm">
     <div class="card-body">
-      <form action="{{ url_for('novo_combustivel') }}" method="post" class="needs-validation" novalidate enctype="multipart/form-data">
+      <form id="formCombustivel" action="{{ url_for('novo_combustivel') }}" method="post" class="needs-validation" novalidate enctype="multipart/form-data">
+        <div id="formErrors" class="alert alert-danger mb-3{% if not erros_formulario %} d-none{% endif %}" role="alert" tabindex="-1">
+          <div class="d-flex align-items-start gap-2">
+            <i class="bi bi-exclamation-triangle-fill mt-1"></i>
+            <div>
+              <strong>Não foi possível salvar o abastecimento.</strong>
+              <div>Confira os itens abaixo:</div>
+              <ul id="formErrorsList" class="mb-0 mt-1">
+                {% for erro in erros_formulario or [] %}
+                  <li>{{ erro }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+        </div>
         <div class="row g-3">
           <div class="col-md-3">
             <label class="form-label">Placa do Veículo <span class="text-danger">*</span></label>
-            <input type="text" class="form-control" id="inputPlaca" name="placa" placeholder="AAA-1234" required>
+            <input type="text" class="form-control" id="inputPlaca" name="placa" placeholder="AAA-1234" value="{{ dados.get('placa', '') }}" data-field-label="Placa do veículo" required>
+            <div class="invalid-feedback">Informe a placa do veículo.</div>
           </div>
           <div class="col-md-3">
             <label class="form-label">Tipo de Veículo <span class="text-danger">*</span></label>
-            <select class="form-select" id="selectTipo" name="tipo_veiculo" required>
+            <select class="form-select" id="selectTipo" name="tipo_veiculo" data-field-label="Tipo de veículo" required>
               <option value="">Selecione...</option>
-              <option value="Carro">Carro</option>
-              <option value="Moto">Moto</option>
+              <option value="Carro" {% if dados.get('tipo_veiculo') == 'Carro' %}selected{% endif %}>Carro</option>
+              <option value="Moto" {% if dados.get('tipo_veiculo') == 'Moto' %}selected{% endif %}>Moto</option>
             </select>
+            <div class="invalid-feedback">Selecione o tipo de veículo.</div>
           </div>
           <!-- Preview do Veículo -->
           <div class="col-12">
@@ -81,29 +98,33 @@
 
           <div class="col-md-3">
             <label class="form-label">Data do Abastecimento <span class="text-danger">*</span></label>
-            <input type="date" class="form-control" name="data_abastecimento" required>
+            <input type="date" class="form-control" name="data_abastecimento" value="{{ dados.get('data_abastecimento', '') }}" data-field-label="Data do abastecimento" required>
+            <div class="invalid-feedback">Informe a data do abastecimento.</div>
           </div>
           <div class="col-md-3">
             <label class="form-label">Quilometragem <span class="text-danger">*</span></label>
-            <input type="number" class="form-control" name="quilometragem" placeholder="Ex: 12300" required>
+            <input type="number" min="0" step="1" class="form-control" name="quilometragem" placeholder="Ex: 12300" value="{{ dados.get('quilometragem', '') }}" data-field-label="Quilometragem" required>
+            <div class="invalid-feedback">Informe uma quilometragem válida, sem valor negativo.</div>
           </div>
           <div class="col-md-6">
             <label class="form-label">Condutor que abasteceu</label>
             <select class="form-select" name="condutor_id">
               <option value="">Selecione...</option>
               {% for condutor in condutores or [] %}
-                <option value="{{ condutor.id }}">{{ condutor.nome_completo }}</option>
+                <option value="{{ condutor.id }}" {% if dados.get('condutor_id')|string == condutor.id|string %}selected{% endif %}>{{ condutor.nome_completo }}</option>
               {% endfor %}
             </select>
           </div>
           
           <div class="col-md-3">
             <label class="form-label">Valor por Litro (R$) <span class="text-danger">*</span></label>
-            <input type="number" step="0.01" class="form-control" id="valorUnitario" name="valor_unitario" placeholder="Ex: 5.79" required>
+            <input type="text" inputmode="decimal" class="form-control" id="valorUnitario" name="valor_unitario" placeholder="Ex: 5,79" value="{{ dados.get('valor_unitario', '') }}" data-field-label="Valor por litro" required>
+            <div class="invalid-feedback">Informe um valor por litro maior que zero, usando vírgula ou ponto.</div>
           </div>
           <div class="col-md-3">
             <label class="form-label">Quantidade de Litros <span class="text-danger">*</span></label>
-            <input type="number" step="0.01" class="form-control" id="quantidadeLitros" name="quantidade_litros" placeholder="Ex: 45.5" required>
+            <input type="text" inputmode="decimal" class="form-control" id="quantidadeLitros" name="quantidade_litros" placeholder="Ex: 45,5" value="{{ dados.get('quantidade_litros', '') }}" data-field-label="Quantidade de litros" required>
+            <div class="invalid-feedback">Informe uma quantidade maior que zero, usando vírgula ou ponto.</div>
           </div>
           <div class="col-md-3">
             <label class="form-label">Total a Pagar (R$)</label>
@@ -170,7 +191,7 @@
           
           <div class="col-12">
             <label class="form-label">Observações</label>
-            <textarea class="form-control" name="observacoes" rows="3" placeholder="Observações adicionais (opcional)"></textarea>
+            <textarea class="form-control" name="observacoes" rows="3" placeholder="Observações adicionais (opcional)">{{ dados.get('observacoes', '') }}</textarea>
           </div>
 
           <div class="col-12">
@@ -220,7 +241,7 @@
           if (data.foto_carro) {
             document.getElementById('fotoVeiculo').src = `/static/uploads/${data.foto_carro}`;
           } else {
-            document.getElementById('fotoVeiculo').src = '/static/images/veiculo-nao-encontrado.png';
+            document.getElementById('fotoVeiculo').src = '/static/images/vehicle-map-car-cropped.png';
           }
           
           previewContainer.style.display = 'block';
@@ -242,8 +263,14 @@
   document.getElementById('selectTipo').addEventListener('change', buscarVeiculo);
 
   function atualizarTotalCombustivel() {
-    const litros = parseFloat((document.getElementById('quantidadeLitros')?.value || '').replace(',', '.'));
-    const valorUnitario = parseFloat((document.getElementById('valorUnitario')?.value || '').replace(',', '.'));
+    const normalizarNumero = (valor) => {
+      const texto = (valor || '').toString().trim().replace(/\s/g, '').replace(',', '.');
+      const numero = parseFloat(texto);
+      return Number.isFinite(numero) ? numero : NaN;
+    };
+
+    const litros = normalizarNumero(document.getElementById('quantidadeLitros')?.value);
+    const valorUnitario = normalizarNumero(document.getElementById('valorUnitario')?.value);
     const totalInput = document.getElementById('valorTotalExibido');
 
     if (!totalInput) {
@@ -262,18 +289,81 @@
   window.atualizarTotalCombustivel = atualizarTotalCombustivel;
 
   (function () {
-    'use strict'
-    const forms = document.querySelectorAll('.needs-validation')
-    Array.from(forms).forEach(function (form) {
-      form.addEventListener('submit', function (event) {
-        if (!form.checkValidity()) {
-          event.preventDefault()
-          event.stopPropagation()
-        }
-        form.classList.add('was-validated')
-      }, false)
-    })
-  })()
+    'use strict';
+    const form = document.getElementById('formCombustivel');
+    const errorPanel = document.getElementById('formErrors');
+    const errorList = document.getElementById('formErrorsList');
+    const decimalFields = [
+      document.getElementById('valorUnitario'),
+      document.getElementById('quantidadeLitros')
+    ];
+
+    function validarDecimal(input) {
+      input.setCustomValidity('');
+      const valor = input.value.trim();
+      if (!valor) return;
+
+      const formatoValido = /^\d+(?:[.,]\d+)?$/.test(valor);
+      const numero = Number(valor.replace(',', '.'));
+      if (!formatoValido || !Number.isFinite(numero)) {
+        input.setCustomValidity(`${input.dataset.fieldLabel} deve ser um número válido.`);
+      } else if (numero <= 0) {
+        input.setCustomValidity(`${input.dataset.fieldLabel} deve ser maior que zero.`);
+      }
+    }
+
+    function mensagemDoCampo(input) {
+      if (input.validity.valueMissing) {
+        return `Preencha o campo: ${input.dataset.fieldLabel}.`;
+      }
+      if (input.validity.rangeUnderflow) {
+        return `${input.dataset.fieldLabel} não pode ser negativa.`;
+      }
+      if (input.validity.stepMismatch || input.validity.badInput) {
+        return `${input.dataset.fieldLabel} deve ser um número válido.`;
+      }
+      return input.validationMessage || `Confira o campo: ${input.dataset.fieldLabel}.`;
+    }
+
+    function mostrarErros(mensagens) {
+      errorList.innerHTML = '';
+      [...new Set(mensagens)].forEach(function (mensagem) {
+        const item = document.createElement('li');
+        item.textContent = mensagem;
+        errorList.appendChild(item);
+      });
+      errorPanel.classList.remove('d-none');
+      errorPanel.focus({ preventScroll: true });
+      errorPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    decimalFields.forEach(function (input) {
+      input.addEventListener('input', function () {
+        validarDecimal(input);
+        if (input.validity.valid) input.classList.remove('is-invalid');
+      });
+    });
+
+    form.addEventListener('submit', function (event) {
+      decimalFields.forEach(validarDecimal);
+      const camposInvalidos = Array.from(form.querySelectorAll(':invalid'));
+
+      if (camposInvalidos.length) {
+        event.preventDefault();
+        event.stopPropagation();
+        mostrarErros(camposInvalidos.map(mensagemDoCampo));
+        camposInvalidos[0].focus({ preventScroll: true });
+      } else {
+        errorPanel.classList.add('d-none');
+      }
+
+      form.classList.add('was-validated');
+    }, false);
+
+    if (!errorPanel.classList.contains('d-none')) {
+      errorPanel.focus();
+    }
+  })();
 
   document.getElementById('notaFiscalFoto').addEventListener('change', function(event) {
     const file = event.target.files[0];
