@@ -52,11 +52,11 @@
           
           <div class="col-md-3">
             <label class="form-label">Valor por Litro (R$) <span class="text-danger">*</span></label>
-            <input type="number" step="0.01" class="form-control" id="valorUnitario" name="valor_unitario" placeholder="Ex: 5.79" value="{{ reg.valor_unitario or '' }}" required>
+            <input type="text" inputmode="decimal" class="form-control" id="valorUnitario" name="valor_unitario" placeholder="Ex: 5,79" value="{{ reg.valor_unitario or '' }}" required>
           </div>
           <div class="col-md-3">
             <label class="form-label">Quantidade de Litros <span class="text-danger">*</span></label>
-            <input type="number" step="0.01" class="form-control" id="quantidadeLitros" name="quantidade_litros" placeholder="Ex: 45.5" value="{{ reg.quantidade_litros or '' }}" required>
+            <input type="text" inputmode="decimal" class="form-control" id="quantidadeLitros" name="quantidade_litros" placeholder="Ex: 45,5" value="{{ reg.quantidade_litros or '' }}" required>
           </div>
           <div class="col-md-3">
             <label class="form-label">Total a Pagar (R$)</label>
@@ -113,8 +113,14 @@
   })()
 
   function atualizarTotalCombustivel() {
-    const litros = parseFloat((document.getElementById('quantidadeLitros')?.value || '').replace(',', '.'));
-    const valorUnitario = parseFloat((document.getElementById('valorUnitario')?.value || '').replace(',', '.'));
+    const normalizarNumero = (valor) => {
+      const texto = (valor || '').toString().trim().replace(/\s/g, '').replace(',', '.');
+      const numero = parseFloat(texto);
+      return Number.isFinite(numero) ? numero : NaN;
+    };
+
+    const litros = normalizarNumero(document.getElementById('quantidadeLitros')?.value);
+    const valorUnitario = normalizarNumero(document.getElementById('valorUnitario')?.value);
     const totalInput = document.getElementById('valorTotalExibido');
 
     if (!totalInput) {
